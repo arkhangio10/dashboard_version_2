@@ -1,0 +1,123 @@
+# Node / Next.js
+node_modules/
+.next/
+.next.cache/
+dist/
+build/
+out/
+.vercel/
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs y diagnósticos
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+debug.log
+logs/
+*.log
+
+# Coverage / pruebas
+coverage/
+.nyc_output/
+jest-cache/
+jest-html-reporters-*/ 
+jest-stare/
+
+# Producción / empaquetados
+*.tgz
+*.zip
+
+# Sistemas operativos / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.iml
+
+# Env / credenciales
+.env
+.env.*
+!.env.example
+credenciales.json
+firebase-key.json
+serviceAccount.json
+.gcp/
+.gcloud/
+.bq_creds.json
+
+# Firebase / Emulators
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+storage_debug.log
+emulator-data/
+
+# Funciones (si usas Firebase Functions con build)
+functions/node_modules/
+functions/lib/
+functions/dist/
+functions/.runtimeconfig.json
+
+# Cachés varias
+.pnpm-store/
+.yarn/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+.cache/
+.eslintcache
+.stylelintcache
+.cache-loader/
+turbo/
+.task/
+parcel-cache/
+
+# Next image optimization cache
+.cache/images/
+
+# Playwright / Puppeteer (si se agrega testing e2e)
+.playwright/
+.test-results/
+trace.zip
+blob-report/
+
+# Storybook (si se agrega)
+storybook-static/
+.out/
+
+# Temporal
+tmp/
+temp/
+*.tmp
+*.temp
+
+# BigQuery dumps / exports locales
+bigquery_exports/
+data_exports/
+*.avro
+*.parquet
+*.csv
+
+# Excel / reportes generados
+reportes_exportados/
+*.xlsx
+*.xls
+
+# Lockfiles (deja sólo el que uses)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# IA / model artifacts
+ai_cache/

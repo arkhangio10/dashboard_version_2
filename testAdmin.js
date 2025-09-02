@@ -1,0 +1,3 @@
+const { readFileSync } = require('fs'); const admin = require('firebase-admin'); const sa = JSON.parse(readFileSync('./credenciales.json','utf8')); if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(sa) }); const db = admin.firestore();
+
+(async () => { const doc = await db.collection('Actividades_Resumen').doc('arq-01-muros-de-ladrillo-yo-bloquetas-de-concreto').get(); console.log('Project ID:', sa.project_id); console.log('Doc exists:', doc.exists); console.log('Data keys:', Object.keys(doc.data() || {})); console.log('acumulado:', doc.data()?.acumulado); console.log('periodos.diario[2025-08-13]:', doc.data()?.periodos?.diario?.['2025-08-13']); })();

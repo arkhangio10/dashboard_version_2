@@ -1,0 +1,333 @@
+"use client";
+import React, { useState, useEffect, useCallback } from 'react';
+import { useReportes } from '@/context/ReportesContext';
+import { useRouter } from 'next/navigation';
+
+const FiltroReportes: React.FC = () => {
+  const router = useRouter();
+  const { filtros, aplicarFiltros, recargarDatos, loading, listaSubcontratistas } = useReportes();
+  const [inicio, setInicio] = useState(filtros.fechaInicio);
+  const [fin, setFin] = useState(filtros.fechaFin);
+  const [estado, setEstado] = useState(filtros.estado);
+  const [subcontratista, setSubcontratista] = useState(filtros.subcontratista);
+  const [reloading, setReloading] = useState(false);
+
+  useEffect(() => { 
+    setInicio(filtros.fechaInicio); 
+    setFin(filtros.fechaFin);
+    setEstado(filtros.estado);
+    setSubcontratista(filtros.subcontratista);
+  }, [filtros]);
+
+  const format = (d: Date) => d.toISOString().slice(0,10);
+
+  // Estado para almacenar el tipo de periodo actual
+  const [tipoPeriodo, setTipoPeriodo] = useState<string>('mes');
+  
+  const calcularRango = useCallback((base: Date, periodo: string): { ini:string; fin:string } => {
+    const d = new Date(base);
+    setTipoPeriodo(periodo); // Guardar el tipo de periodo actual
+    
+    if (periodo === 'dia') {
+      return { ini: format(d), fin: format(d) };
+    }
+    
+    if (periodo === 'semana') {
+      const day = d.getDay();
+      const diff = (day === 0 ? -6 : 1 - day);
+      const lunes = new Date(d); lunes.setDate(d.getDate() + diff);
+      const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
+      return { ini: format(lunes), fin: format(domingo) };
+    }
+    
+    if (periodo === 'mes') {
+      const primero = new Date(d.getFullYear(), d.getMonth(), 1);
+      const ultimo = new Date(d.getFullYear(), d.getMonth()+1, 0);
+      return { ini: format(primero), fin: format(ultimo) };
+    }
+    
+    if (periodo === 'trimestre') {
+      const mes = d.getMonth();
+      const trimestre = Math.floor(mes / 3);
+      const primerMesTrimestre = trimestre * 3;
+      const primero = new Date(d.getFullYear(), primerMesTrimestre, 1);
+      const ultimo = new Date(d.getFullYear(), primerMesTrimestre + 3, 0);
+      return { ini: format(primero), fin: format(ultimo) };
+    }
+    
+    return { ini: inicio, fin: fin };
+  }, [inicio, fin]);
+  
+  // Función para navegar al periodo anterior
+  const irPeriodoAnterior = useCallback(() => {
+    const inicioDate = new Date(inicio);
+    let nuevaFecha;
+    
+    if (tipoPeriodo === 'dia') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setDate(inicioDate.getDate() - 1);
+    } else if (tipoPeriodo === 'semana') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setDate(inicioDate.getDate() - 7);
+    } else if (tipoPeriodo === 'mes') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setMonth(inicioDate.getMonth() - 1);
+    } else if (tipoPeriodo === 'trimestre') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setMonth(inicioDate.getMonth() - 3);
+    } else {
+      return;
+    }
+    
+    const { ini, fin: f2 } = calcularRango(nuevaFecha, tipoPeriodo);
+    setInicio(ini);
+    setFin(f2);
+    aplicarFiltros({ fechaInicio: ini, fechaFin: f2 });
+    recargarDatos();
+  }, [inicio, tipoPeriodo, calcularRango, aplicarFiltros, recargarDatos]);
+  
+  // Función para navegar al periodo siguiente
+  const irPeriodoSiguiente = useCallback(() => {
+    const inicioDate = new Date(inicio);
+    let nuevaFecha;
+    
+    if (tipoPeriodo === 'dia') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setDate(inicioDate.getDate() + 1);
+    } else if (tipoPeriodo === 'semana') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setDate(inicioDate.getDate() + 7);
+    } else if (tipoPeriodo === 'mes') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setMonth(inicioDate.getMonth() + 1);
+    } else if (tipoPeriodo === 'trimestre') {
+      nuevaFecha = new Date(inicioDate);
+      nuevaFecha.setMonth(inicioDate.getMonth() + 3);
+    } else {
+      return;
+    }
+    
+    const { ini, fin: f2 } = calcularRango(nuevaFecha, tipoPeriodo);
+    setInicio(ini);
+    setFin(f2);
+    aplicarFiltros({ fechaInicio: ini, fechaFin: f2 });
+    recargarDatos();
+  }, [inicio, tipoPeriodo, calcularRango, aplicarFiltros, recargarDatos]);
+
+  function aplicarPeriodo(periodo: string) {
+    const base = new Date();
+    const { ini, fin: f2 } = calcularRango(base, periodo);
+    setInicio(ini); 
+    setFin(f2);
+    aplicarFiltros({ fechaInicio: ini, fechaFin: f2 });
+    recargarDatos();
+  }
+
+  function aplicarFiltrosManual() {
+    aplicarFiltros({ 
+      fechaInicio: inicio, 
+      fechaFin: fin, 
+      estado,
+      subcontratista
+    });
+    recargarDatos();
+  }
+
+  // Etiqueta legible del periodo actual
+  const periodoLabel = (() => {
+    const inicioDate = new Date(inicio);
+    const finDate = new Date(fin);
+    
+    // Si es el mismo día
+    if (inicio === fin) {
+      return formato(inicioDate, 'corto');
+    }
+    
+    // Si es mismo mes y año
+    if (inicioDate.getMonth() === finDate.getMonth() && 
+        inicioDate.getFullYear() === finDate.getFullYear()) {
+      const mes = inicioDate.toLocaleDateString('es-ES', { month: 'short' }).toUpperCase();
+      const anio = inicioDate.getFullYear();
+      return `${mes}-${anio}${tipoPeriodo === 'mes' ? ' (Mensual)' : tipoPeriodo === 'semana' ? ' (Parcial)' : ''}`;
+    }
+    
+    // Para trimestre u otros rangos que cruzan meses
+    if (tipoPeriodo === 'trimestre') {
+      const trimestre = Math.floor(inicioDate.getMonth() / 3) + 1;
+      return `${trimestre}T-${inicioDate.getFullYear()}`;
+    }
+    
+    return `${formato(inicioDate, 'corto')} - ${formato(finDate, 'corto')}`;
+  })();
+  
+  // Función auxiliar para formatear fechas
+  function formato(fecha: Date, tipo: 'corto' | 'completo' = 'completo') {
+    if (tipo === 'corto') {
+      return fecha.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '/');
+    }
+    return fecha.toLocaleDateString('es-ES', { 
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
+  return (
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+      <h2 className="text-xl font-bold mb-4 text-gray-700">Análisis de Reportes</h2>
+      
+      {/* Primera fila: similares al diseño de la imagen 2 */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-4">
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Vista (Reportes)</label>
+          <select
+            className="border rounded-md px-2 py-1.5 text-sm bg-white"
+            onChange={(e) => {
+              if (e.target.value === 'mensual') {
+                aplicarPeriodo('mes');
+              } else if (e.target.value === 'semanal') {
+                aplicarPeriodo('semana');
+              } else if (e.target.value === 'trimestral') {
+                aplicarPeriodo('trimestre');
+              } else if (e.target.value === 'diaria') {
+                aplicarPeriodo('dia');
+              }
+            }}
+            value={tipoPeriodo === 'mes' ? 'mensual' : tipoPeriodo === 'semana' ? 'semanal' : tipoPeriodo === 'trimestre' ? 'trimestral' : 'diaria'}
+          >
+            <option value="mensual">Mensual</option>
+            <option value="semanal">Semanal</option>
+            <option value="trimestral">Trimestral</option>
+            <option value="diaria">Diaria</option>
+          </select>
+        </div>
+        
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Desde</label>
+          <input 
+            type="date" 
+            value={inicio} 
+            onChange={e=>setInicio(e.target.value)} 
+            className="border rounded-md px-2 py-1.5 text-sm bg-white" 
+          />
+        </div>
+        
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Hasta</label>
+          <input 
+            type="date" 
+            value={fin} 
+            onChange={e=>setFin(e.target.value)} 
+            className="border rounded-md px-2 py-1.5 text-sm bg-white" 
+          />
+        </div>
+        
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Estado</label>
+          <select 
+            value={estado} 
+            onChange={e=>setEstado(e.target.value)} 
+            className="border rounded-md px-2 py-1.5 text-sm bg-white"
+          >
+            <option value="TODOS">Todos</option>
+            <option value="PROCESADO">Procesado</option>
+            <option value="PENDIENTE">Pendiente</option>
+            <option value="ERROR">Con error</option>
+            <option value="ERROR_CRITICO">Error crítico</option>
+          </select>
+        </div>
+      </div>
+      
+      {/* Segunda fila */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Subcontratista</label>
+          <select 
+            value={subcontratista} 
+            onChange={e=>setSubcontratista(e.target.value)} 
+            className="border rounded-md px-2 py-1.5 text-sm bg-white"
+          >
+            <option value="TODOS">Todos</option>
+            {listaSubcontratistas.map(sc => (
+              <option key={sc} value={sc}>{sc}</option>
+            ))}
+          </select>
+        </div>
+        
+        <div className="flex flex-col gap-1">
+          <label className="text-xs text-gray-700 font-medium">Periodo</label>
+          <div className="flex items-center">
+            <div 
+              className="text-xs px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-l-md"
+              title={`${inicio} - ${fin}`}
+            >
+              {periodoLabel}
+            </div>
+            <div className="flex">
+              <button 
+                className="p-1.5 bg-gray-100 border-t border-b border-r hover:bg-gray-200"
+                title="Anterior"
+                onClick={irPeriodoAnterior}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button 
+                className="p-1.5 bg-gray-100 border-t border-b border-r hover:bg-gray-200 rounded-r-md"
+                title="Siguiente"
+                onClick={irPeriodoSiguiente}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      {/* Botones de acción */}
+      <div className="mt-4 flex justify-between gap-2">
+        <button 
+          onClick={() => router.push('/dashboard/reportes/nuevo')} 
+          className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm flex items-center gap-1"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Nuevo Reporte
+        </button>
+        
+        <div className="flex gap-2">
+          <button 
+            onClick={aplicarFiltrosManual} 
+            className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm"
+          >
+            Aplicar Filtros
+          </button>
+          
+          <button 
+            onClick={async () => {
+              setReloading(true);
+              try {
+                await recargarDatos();
+              } finally {
+                setTimeout(() => setReloading(false), 500);
+              }
+            }} 
+            disabled={loading || reloading}
+            className={`${loading || reloading ? 'bg-gray-500' : 'bg-green-600 hover:bg-green-700'} text-white px-3 py-1.5 rounded text-sm flex items-center gap-1`}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 ${loading || reloading ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            {loading || reloading ? 'Actualizando...' : 'Recargar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default FiltroReportes;
