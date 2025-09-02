@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, getAdminFirestore } from '../../../../lib/firebaseAdmin';
+
+// Valor por defecto para mantener compatibilidad con el código existente
+const DEFAULT_PROJECT_KEY = 'main';
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +16,12 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
     
+    // Soporte para proyecto seleccionado
+    const projectKey = data.projectKey || DEFAULT_PROJECT_KEY;
+    
+    // Obtenemos la instancia de Firestore para el proyecto especificado
+    const db = getAdminFirestore(projectKey);
+    
     // Formatear datos para guardar
     const reporteData = {
       elaboradoPor: data.elaboradoPor,
@@ -23,11 +32,12 @@ export async function POST(request: Request) {
       fechaCreacion: new Date().toISOString(),
       valorizado: 0,
       trabajadores: 0,
-      actividades: 0
+      actividades: 0,
+      projectKey: projectKey // Guardamos a qué proyecto pertenece este reporte
     };
     
     // Guardar en Firestore
-    const docRef = await adminDb.collection('reportes').add(reporteData);
+    const docRef = await db.collection('reportes').add(reporteData);
     
     console.log(`Nuevo reporte creado con ID: ${docRef.id}`);
     

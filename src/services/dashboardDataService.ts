@@ -1,8 +1,8 @@
-import { db } from '@/lib/firebase';
+import { db } from '../../lib/firebase';
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { FiltrosDashboard, DashboardData } from '@/context/DashboardContext';
-import { getBigQueryAnalytics } from '@/services/bigQueryClient';
-import { computeKpis } from '@/utils/kpis';
+import { FiltrosDashboard, DashboardData } from '../context/DashboardContext';
+import { getBigQueryAnalytics } from './bigQueryClient';
+import { computeKpis } from '../utils/kpis';
 
 // ------------------------------------------------------------
 // Utilidades internas para fechas
@@ -31,15 +31,21 @@ function weekISO(dateStr: string): string {
 // ------------------------------------------------------------
 // Lectura de colecciones resumen en Firestore (nuevo modo costos)
 // ------------------------------------------------------------
-async function getResumenFirebase(filtros: FiltrosDashboard): Promise<DashboardData> {
+async function getResumenFirebase(filtros: FiltrosDashboard, projectKey?: string): Promise<DashboardData> {
   const params = new URLSearchParams({
     fechaInicio: filtros.fechaInicio,
     fechaFin: filtros.fechaFin,
     tipoVista: filtros.tipoVista || 'diario',
-  v: '2',
-  debug: '1',
-  raw: '1'
+    v: '2',
+    debug: '1',
+    raw: '1'
   });
+  
+  // Añadir projectKey si existe
+  if (projectKey) {
+    params.append('projectKey', projectKey);
+  }
+  
   const res = await fetch(`/api/resumen?${params.toString()}`, { cache: 'no-store' });
   if (!res.ok) {
     const txt = await res.text();
@@ -58,8 +64,9 @@ async function getResumenFirebase(filtros: FiltrosDashboard): Promise<DashboardD
   return { kpis: json.kpis || {}, reportes: [], actividades: acts, trabajadores: [] };
 }
 
-export async function getKpisAndReportes(filtros: FiltrosDashboard): Promise<DashboardData> {
+export async function getKpisAndReportes(filtros: FiltrosDashboard, projectKey?: string): Promise<DashboardData> {
   if (filtros.modoDatos === 'bigquery') {
+    // TODO: Añadir soporte para projectKey en llamadas a BigQuery
     const big = await getBigQueryAnalytics(filtros.fechaInicio, filtros.fechaFin);
     const kpis = computeKpis(big.reportes || []);
     return { kpis, reportes: big.reportes || [], actividades: big.actividades || [], trabajadores: big.trabajadores || [] };
@@ -67,7 +74,7 @@ export async function getKpisAndReportes(filtros: FiltrosDashboard): Promise<Das
 
   // Nuevo modo firebase usando colecciones resumen
   try {
-    return await getResumenFirebase(filtros);
+    return await getResumenFirebase(filtros, projectKey);
   } catch (e) {
     if (typeof window !== 'undefined') {
       console.error('[DashboardData] Error API resumen -> usando fallback legacy:', e);

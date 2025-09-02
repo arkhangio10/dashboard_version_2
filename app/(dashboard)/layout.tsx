@@ -1,11 +1,13 @@
 "use client";
 import React, { useState } from 'react';
-import { AuthProvider } from '@/context/AuthContext';
-import { DashboardProvider } from '@/context/DashboardContext';
+import { AuthProvider } from '../../src/context/AuthContext';
+import { DashboardProvider } from '../../src/context/DashboardContext';
+import { ProjectProvider } from '../../src/context/ProjectContext';
 import dynamic from 'next/dynamic';
-const FiltroDashboard = dynamic(()=> import('@/dashboard/FiltroDashboard'), { ssr:false });
+const FiltroDashboard = dynamic(()=> import('../../src/components/dashboard/FiltroDashboard'), { ssr:false });
 import Link from 'next/link';
-const DownloadDataModal = dynamic(()=> import('@/dashboard/DownloadDataModal'), { ssr:false });
+const DownloadDataModal = dynamic(()=> import('../../src/components/dashboard/DownloadDataModal'), { ssr:false });
+const ProjectSelector = dynamic(()=> import('../../src/components/dashboard/ProjectSelector'), { ssr:false });
 import { usePathname } from 'next/navigation';
 
 function Sidebar() {
@@ -52,17 +54,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const path = usePathname();
   return (
     <AuthProvider>
-      <DashboardProvider>
-        <div className="flex h-screen overflow-hidden bg-gray-100">
-          <Sidebar />
-          <div className="flex-1 flex flex-col overflow-y-auto">
-            <header className="h-16 bg-white border-b flex items-center px-6 gap-4">
-              <div className="text-xl font-semibold">Dashboard Producción</div>
-              <div className="ml-auto flex items-center gap-3">
-                <button onClick={()=>setOpenDownload(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm shadow-sm">Descargar Datos</button>
-                <button className="bg-white border px-3 py-1.5 rounded-md text-sm shadow-sm flex items-center gap-2">Pruebas ▾</button>
-              </div>
-            </header>
+      <ProjectProvider>
+        <DashboardProvider>
+          <div className="flex h-screen overflow-hidden bg-gray-100">
+            <Sidebar />
+            <div className="flex-1 flex flex-col overflow-y-auto">
+              <header className="h-16 bg-white border-b flex items-center px-6 gap-4">
+                <div className="text-xl font-semibold">Dashboard Producción</div>
+                <div className="ml-auto flex items-center gap-3">
+                  <button onClick={()=>setOpenDownload(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm shadow-sm">Descargar Datos</button>
+                  {/* Reemplazamos el botón estático por el selector de proyectos */}
+                  <ProjectSelector />
+                </div>
+              </header>
             <div className="p-6 space-y-6">
               {path !== '/analisis-costos' && path !== '/productividad' && path !== '/trabajadores' && path !== '/reportes' && <FiltroDashboard />}
               {children}
@@ -71,6 +75,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </DashboardProvider>
+      </ProjectProvider>
     </AuthProvider>
   );
 }

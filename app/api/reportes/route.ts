@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, getAdminFirestore } from '../../../lib/firebaseAdmin';
 import { Timestamp, QueryDocumentSnapshot, DocumentData } from 'firebase-admin/firestore';
 
 // Definir interfaz para los reportes
@@ -21,6 +21,9 @@ interface Reporte {
   actividades?: number; // totalActividades en reportes_links
 }
 
+// Valor por defecto para mantener compatibilidad con el código existente
+const DEFAULT_PROJECT_KEY = 'main';
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -28,21 +31,26 @@ export async function GET(request: Request) {
     const fechaFin = searchParams.get('fechaFin') || '';
     const estado = searchParams.get('estado') || null;
     const subcontratista = searchParams.get('subcontratista') || null;
+    // Soporte para proyecto seleccionado
+    const projectKey = searchParams.get('projectKey') || DEFAULT_PROJECT_KEY;
     
-    console.log(`Obteniendo reportes desde ${fechaInicio} hasta ${fechaFin}${estado ? `, estado: ${estado}` : ''}${subcontratista ? `, subcontratista: ${subcontratista}` : ''}`);
+    console.log(`Obteniendo reportes desde ${fechaInicio} hasta ${fechaFin}${estado ? `, estado: ${estado}` : ''}${subcontratista ? `, subcontratista: ${subcontratista}` : ''} (proyecto: ${projectKey})`);
     
     // NOMBRE EXACTO de la colección en Firestore
     const COLLECTION_NAME = 'Reportes_Links';
     
+    // Obtenemos la instancia de Firestore para el proyecto especificado
+    const db = getAdminFirestore(projectKey);
+    
     // VERIFICACIÓN DE FIRESTORE
     try {
-      console.log("=== DIAGNÓSTICO DE FIRESTORE ===");
-      const collections = await adminDb.listCollections();
+      console.log(`=== DIAGNÓSTICO DE FIRESTORE (proyecto: ${projectKey}) ===`);
+      const collections = await db.listCollections();
       const collectionIds = collections.map(col => col.id);
       console.log("Colecciones disponibles:", collectionIds);
       
       // Consultar directamente la colección correcta
-      const testSnapshot = await adminDb.collection(COLLECTION_NAME).get();
+      const testSnapshot = await db.collection(COLLECTION_NAME).get();
       console.log(`Total documentos en '${COLLECTION_NAME}': ${testSnapshot.size}`);
       
       if (testSnapshot.size > 0) {
@@ -70,7 +78,7 @@ export async function GET(request: Request) {
     }
     
   // Construir la consulta - usando el nombre exacto de la colección
-  let query: FirebaseFirestore.Query<DocumentData> = adminDb.collection(COLLECTION_NAME);
+  let query: FirebaseFirestore.Query<DocumentData> = db.collection(COLLECTION_NAME);
     
     // Aplicar filtros de fecha si están definidos
     if (fechaInicio && fechaFin) {
@@ -106,7 +114,7 @@ export async function GET(request: Request) {
       if (wantsSubFilter && needsIndex) {
         console.warn('Consulta con subcontratista requiere índice. Reintentando sin subcontratista y filtrando en memoria.');
         // Construir una consulta equivalente pero sin el where de subcontratista
-  let q2: FirebaseFirestore.Query<DocumentData> = adminDb.collection(COLLECTION_NAME);
+  let q2: FirebaseFirestore.Query<DocumentData> = db.collection(COLLECTION_NAME);
         if (fechaInicio && fechaFin) {
           q2 = q2.where('fecha', '>=', fechaInicio).where('fecha', '<=', fechaFin);
         } else if (fechaInicio) {

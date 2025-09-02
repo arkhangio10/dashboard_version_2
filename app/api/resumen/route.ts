@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
-import { KPIBase } from '@/utils/types';
+import { adminDb, getAdminFirestore } from '../../../lib/firebaseAdmin';
+import { KPIBase } from '../../../src/utils/types';
+
+// Valor por defecto para mantener compatibilidad con el código existente
+const DEFAULT_PROJECT_KEY = 'main';
 
 // Helper fechas
 function listDatesInclusive(start: string, end: string): string[] {
@@ -25,10 +28,16 @@ export async function GET(req: NextRequest) {
     const fechaInicio = searchParams.get('fechaInicio') || new Date().toISOString().slice(0,10);
     const fechaFin = searchParams.get('fechaFin') || fechaInicio;
     const tipoVista = searchParams.get('tipoVista') || 'diario';
-    const modulo = searchParams.get('modulo') || 'costos'; // Nuevo: permite identificar el módulo para procesamiento específico
+    const modulo = searchParams.get('modulo') || 'costos'; // Permite identificar el módulo para procesamiento específico
     const debug = searchParams.get('debug') === '1';
     const includeRaw = searchParams.get('raw') === '1';
     const forceDaily = searchParams.get('forceDaily') !== '0'; // Valor por defecto es true (forzar datos diarios siempre)
+    
+    // Soporte para proyecto seleccionado
+    const projectKey = searchParams.get('projectKey') || DEFAULT_PROJECT_KEY;
+    
+    // Obtenemos la instancia de Firestore para el proyecto especificado
+    const db = getAdminFirestore(projectKey);
 
     // Construir lista de doc IDs para Dashboard_Resumenes
     let docIds: string[] = [];
@@ -40,7 +49,7 @@ export async function GET(req: NextRequest) {
     // Leer KPIs
     let costoTotal=0, valorTotal=0, ganancia=0, totalHoras=0, cantidadReportes=0, cantidadTrabajadores=0;
     for (const id of docIds) {
-      const snap = await adminDb.collection('Dashboard_Resumenes').doc(id).get();
+      const snap = await db.collection('Dashboard_Resumenes').doc(id).get();
       if (snap.exists) {
         const m: any = (snap.data() as any).metricas || {};
         costoTotal += m.costoTotal || 0;
@@ -100,7 +109,7 @@ export async function GET(req: NextRequest) {
     (globalThis as any).__mesParcial = esMesParcial;
     }
 
-    const actSnaps = await adminDb.collection('Actividades_Resumen').get();
+    const actSnaps = await db.collection('Actividades_Resumen').get();
     let columnasUso = { costoOperario:false, costoOficial:false, costoPeon:false };
 
     // Helpers para documentos potencialmente "aplanados" (con claves como "periodos.diario.2025-08-13.metrado")

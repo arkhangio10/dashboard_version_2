@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, getAdminFirestore } from '../../../lib/firebaseAdmin';
+
+// Valor por defecto para mantener compatibilidad con el código existente
+const DEFAULT_PROJECT_KEY = 'main';
 
 export async function GET(req: NextRequest) {
   try {
@@ -7,10 +10,15 @@ export async function GET(req: NextRequest) {
     const fechaInicio = searchParams.get('fechaInicio') || new Date().toISOString().slice(0,10);
     const fechaFin = searchParams.get('fechaFin') || new Date().toISOString().slice(0,10);
     const tipoVista = searchParams.get('tipoVista') || 'diario';
+    // Soporte para proyecto seleccionado
+    const projectKey = searchParams.get('projectKey') || DEFAULT_PROJECT_KEY;
     
-    console.log(`API Trabajadores - Filtros: inicio=${fechaInicio}, fin=${fechaFin}, tipoVista=${tipoVista}`);
+    console.log(`API Trabajadores - Filtros: inicio=${fechaInicio}, fin=${fechaFin}, tipoVista=${tipoVista}, projectKey=${projectKey}`);
     
-    console.log(`API Trabajadores - Consultando colección 'Trabajadores_Resumen'`);
+    console.log(`API Trabajadores - Consultando colección 'Trabajadores_Resumen' en proyecto ${projectKey}`);
+    
+    // Obtenemos la instancia de Firestore para el proyecto especificado
+    const db = getAdminFirestore(projectKey);
     
     // Intentamos obtener datos con el filtro adecuado según el tipo de vista
     let snapshot;
@@ -19,24 +27,24 @@ export async function GET(req: NextRequest) {
       if (tipoVista === 'diario') {
         // Para vista diaria, buscar por fecha específica
         console.log(`Buscando registros para la fecha: ${fechaInicio}`);
-        snapshot = await adminDb.collection('Trabajadores_Resumen')
+        snapshot = await db.collection('Trabajadores_Resumen')
           .where('ultimaActividad', '==', fechaInicio)
           .get();
       } else if (tipoVista === 'semanal' || tipoVista === 'mensual' || tipoVista === 'rango') {
         // Para rangos de fechas, buscar por rango de actividad
         console.log(`Buscando registros en rango: ${fechaInicio} a ${fechaFin}`);
-        snapshot = await adminDb.collection('Trabajadores_Resumen')
+        snapshot = await db.collection('Trabajadores_Resumen')
           .where('ultimaActividad', '>=', fechaInicio)
           .where('ultimaActividad', '<=', fechaFin)
           .get();
       } else {
         // Si no hay filtro específico o hay algún error, traer todos
-        snapshot = await adminDb.collection('Trabajadores_Resumen').get();
+        snapshot = await db.collection('Trabajadores_Resumen').get();
       }
     } catch (err) {
       console.error("Error al filtrar por fecha:", err);
       // Si hay un error con el filtrado, intentamos traer todos los registros
-      snapshot = await adminDb.collection('Trabajadores_Resumen').get();
+      snapshot = await db.collection('Trabajadores_Resumen').get();
     }
     
     console.log(`API Trabajadores - Encontrados: ${snapshot.docs.length} documentos`);

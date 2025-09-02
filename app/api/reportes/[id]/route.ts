@@ -1,16 +1,26 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, getAdminFirestore } from '../../../../lib/firebaseAdmin';
 
 // Devuelve el detalle del reporte. Prioriza colección 'Reportes' (con subcolecciones) y
 // cae a 'Reportes_Links' como respaldo.
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+// Valor por defecto para mantener compatibilidad con el código existente
+const DEFAULT_PROJECT_KEY = 'main';
+
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
     const { id } = params;
+    const { searchParams } = new URL(req.url);
+    
+    // Soporte para proyecto seleccionado
+    const projectKey = searchParams.get('projectKey') || DEFAULT_PROJECT_KEY;
+    
+    // Obtenemos la instancia de Firestore para el proyecto especificado
+    const db = getAdminFirestore(projectKey);
 
     // Leer ambos orígenes en paralelo
     const [snapReportes, snapLinks] = await Promise.all([
-      adminDb.collection('Reportes').doc(id).get(),
-      adminDb.collection('Reportes_Links').doc(id).get(),
+      db.collection('Reportes').doc(id).get(),
+      db.collection('Reportes_Links').doc(id).get(),
     ]);
 
     if (!snapReportes.exists && !snapLinks.exists) {
@@ -235,8 +245,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
     let debug: any = {};
     if (snapReportes.exists) {
-      const actsSnap = await adminDb.collection('Reportes').doc(id).collection('actividades').get();
-      const moSnap = await adminDb.collection('Reportes').doc(id).collection('mano_obra').get();
+      const actsSnap = await db.collection('Reportes').doc(id).collection('actividades').get();
+      const moSnap = await db.collection('Reportes').doc(id).collection('mano_obra').get();
       actividades = actsSnap.docs.map(d => mapActividad(d.data()));
       manoObra = moSnap.docs.map(d => mapMO(d.data()));
       debug.subcollections = { actividades: actsSnap.size, mano_obra: moSnap.size };
